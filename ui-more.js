@@ -389,6 +389,19 @@ function moreOverlaysHtml() {
   h += eyeDisplaySheetHtml();
   h += avatarDialogHtml();
   h += editCardDialogHtml();
+  h += eyeCropOverlayHtml();
+  return h;
+}
+function eyeCropOverlayHtml() {
+  if (typeof EYE_CROP === 'undefined' || !EYE_CROP.show || !EYE_CROP.img) return '';
+  let h = '<div class="eye-crop-layer">';
+  h += '<div class="eye-crop-title">裁剪护眼背景</div>';
+  h += '<div class="eye-crop-hint" id="eye-crop-hint">双指缩放 · 单指拖动调整位置</div>';
+  h += '<div class="eye-crop-stage" id="eye-crop-stage"><div class="eye-crop-frame" id="eye-crop-frame"><img id="eye-crop-img" src="' + (EYE_CROP.revoke ? EYE_CROP.url : EYE_CROP.url) + '" alt="" draggable="false"></div></div>';
+  h += '<div class="eye-crop-zoom"><button class="btn btn-card btn-sm" onclick="eyeCropZoomBy(-0.25)">－ 缩小</button><button class="btn btn-card btn-sm" onclick="eyeCropZoomBy(0.25)">＋ 放大</button><button class="btn btn-card btn-sm" onclick="eyeCropReset()">重置取景</button></div>';
+  h += '<div class="eye-crop-actions"><button class="btn btn-card grow" style="height:46px" onclick="eyeCropCancel()">取消</button><button class="btn btn-card grow" style="height:46px" onclick="eyeCropReselect()">重新选择</button></div>';
+  h += '<button class="btn btn-green btn-block" style="height:48px;font-size:15px" onclick="eyeCropDone()">完成</button>';
+  h += '</div>';
   return h;
 }
 function reviewDeckSheetHtml() {
@@ -416,8 +429,9 @@ function eyeBgSheetHtml() {
   if (!S.showEyeBgSheet) return '';
   let h = '<div class="scrim" onclick="if(event.target===this)closeEyeBg()"><div class="modal" style="max-width:380px">';
   h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div><div class="bold" style="font-size:18px">护眼背景</div><div class="small" style="color:var(--sub);margin-top:2px">' + (eyeBgHasCustom() ? '已使用本地图片 · 仅护眼模式显示' : '默认黑色液态玻璃（仅护眼模式生效）') + '</div></div><button class="btn btn-dark btn-sm" onclick="closeEyeBg()">关闭</button></div>';
-  h += '<div style="font-size:13px;line-height:1.5;color:var(--sub);margin-bottom:12px">从本地相册选择一张静态图片，只保存在本机，不上传到云端；选好后会自动按 9:20 居中裁剪（可在电脑/其他工具里预先裁剪好再选也行）。</div>';
+  h += '<div style="font-size:13px;line-height:1.5;color:var(--sub);margin-bottom:12px">从本地相册选择一张静态图片，只保存在本机，不上传到云端；选好后可在 9:20 取景框里双指缩放、单指拖动，点「完成」后裁剪保存（1080×2400）。</div>';
   h += '<button class="btn btn-green btn-block" style="padding:12px;border-radius:12px;font-size:14px" onclick="pickEyeImage()">从本地选择图片</button>';
+  if (eyeBgHasCustom()) h += '<button class="btn btn-card btn-block" style="padding:12px;margin-top:10px;border-radius:12px;font-size:14px" onclick="openEyeCropFromBg()">调整缩放 / 位置</button>';
   if (eyeBgHasCustom()) h += '<button class="btn btn-card btn-block" style="padding:12px;margin-top:10px;border-radius:12px;font-size:14px" onclick="resetEyeBg()">恢复默认背景</button>';
   if (S.eyeBgTip) h += '<div class="small" style="color:var(--sub);margin-top:10px">' + esc(S.eyeBgTip) + '</div>';
   h += '</div></div>';

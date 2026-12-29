@@ -1,6 +1,6 @@
 /* 奶中医 Web/PWA — Service Worker（离线缓存 + 新版本检测）
  * 每次发版请把 CACHE 版本号 +1（同时把 index.html 里 sw.js 的注册不带版本，由浏览器按字节比较自动更新）。 */
-const CACHE = 'nzy-web-2.0.0';
+const CACHE = 'nzy-web-2.0.1';
 const ASSETS = [
   './', './index.html', './style.css', './core.js', './logic.js', './ui.js', './ui-more.js', './main.js',
   './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',

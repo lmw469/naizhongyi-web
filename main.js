@@ -1,4 +1,4 @@
-/* 奶中医 Web/PWA — main.js：交互动作、TTS、文件处理、Service Worker、初始化 */
+﻿/* 奶中医 Web/PWA — main.js：交互动作、TTS、文件处理、Service Worker、初始化 */
 'use strict';
 
 const HU = {
@@ -308,6 +308,164 @@ function applyUpdate() {
   } catch (e) { location.reload(); }
 }
 
+// ================= 护眼背景裁剪（可拖动 / 双指缩放 / 按钮缩放；输出 9:20 1080×2400 JPEG） =================
+const EYE_CROP = { show: false, img: null, imgW: 0, imgH: 0, url: '', revoke: false, scale: 1, offX: 0, offY: 0, frameW: 0, frameH: 0, baseW: 0, baseH: 0, pointers: new Map(), pinch: null, drag: null };
+function eyeCropCleanup() {
+  if (EYE_CROP.revoke && EYE_CROP.url) { try { URL.revokeObjectURL(EYE_CROP.url); } catch (e) {} }
+  EYE_CROP.img = null; EYE_CROP.url = ''; EYE_CROP.revoke = false;
+  EYE_CROP.pointers.clear(); EYE_CROP.pinch = null; EYE_CROP.drag = null;
+}
+function startEyeCrop(url, revoke) {
+  eyeCropCleanup();
+  const img = new Image();
+  img.onload = () => {
+    if (!(img.naturalWidth > 0 && img.naturalHeight > 0)) { if (revoke) { try { URL.revokeObjectURL(url); } catch (e) {} } S.eyeBgTip = '无法读取这张图片，请换一张静态图片'; render(); return; }
+    EYE_CROP.img = img; EYE_CROP.imgW = img.naturalWidth; EYE_CROP.imgH = img.naturalHeight; EYE_CROP.url = url; EYE_CROP.revoke = !!revoke;
+    EYE_CROP.scale = 1; EYE_CROP.offX = 0; EYE_CROP.offY = 0; EYE_CROP.show = true;
+    S.showEyeBgSheet = false; S.showEyeDisplaySheet = false; S.showAvatar = false;
+    render();
+  };
+  img.onerror = () => { if (revoke) { try { URL.revokeObjectURL(url); } catch (e) {} } S.eyeBgTip = '无法读取这张图片，请换一张静态图片'; render(); };
+  img.src = url;
+}
+function openEyeCropFromBg() { if (!S.eyeBgData) return; startEyeCrop(S.eyeBgData, false); }
+function eyeCropClamp() {
+  const mx = Math.max(0, (EYE_CROP.baseW * EYE_CROP.scale - EYE_CROP.frameW) / 2);
+  const my = Math.max(0, (EYE_CROP.baseH * EYE_CROP.scale - EYE_CROP.frameH) / 2);
+  EYE_CROP.offX = clamp(EYE_CROP.offX, -mx, mx);
+  EYE_CROP.offY = clamp(EYE_CROP.offY, -my, my);
+}
+function eyeCropPaint() {
+  const el = document.getElementById('eye-crop-img'); if (!el) return;
+  const dispW = EYE_CROP.baseW * EYE_CROP.scale, dispH = EYE_CROP.baseH * EYE_CROP.scale;
+  el.style.width = dispW + 'px'; el.style.height = dispH + 'px';
+  el.style.left = ((EYE_CROP.frameW - dispW) / 2 + EYE_CROP.offX) + 'px';
+  el.style.top = ((EYE_CROP.frameH - dispH) / 2 + EYE_CROP.offY) + 'px';
+  const hint = document.getElementById('eye-crop-hint');
+  if (hint) hint.textContent = '双指缩放 · 单指拖动调整位置 · 当前 ' + EYE_CROP.scale.toFixed(1) + '×';
+}
+function eyeCropZoomAt(cx, cy, ns0) {
+  const old = EYE_CROP.scale;
+  const ns = clamp(ns0, 1, 4);
+  const k = ns / old;
+  EYE_CROP.offX = cx - (cx - EYE_CROP.offX) * k;
+  EYE_CROP.offY = cy - (cy - EYE_CROP.offY) * k;
+  EYE_CROP.scale = ns;
+  eyeCropClamp(); eyeCropPaint();
+}
+function eyeCropZoomBy(d) { eyeCropZoomAt(0, 0, EYE_CROP.scale + d); }
+function eyeCropReset() { EYE_CROP.scale = 1; EYE_CROP.offX = 0; EYE_CROP.offY = 0; eyeCropClamp(); eyeCropPaint(); }
+function eyeCropReselect() { const el = document.getElementById('file-eye'); if (el) el.click(); }
+function eyeCropCancel() { eyeCropCleanup(); EYE_CROP.show = false; S.showEyeBgSheet = true; render(); }
+function eyeCropDone() {
+  const img = EYE_CROP.img;
+  if (!img || !(EYE_CROP.frameW > 0) || !(EYE_CROP.frameH > 0)) { toast('取景框尚未就绪，请稍后再试'); return; }
+  try {
+    const tw = 1080, th = 2400;
+    const coverOut = Math.max(tw / EYE_CROP.imgW, th / EYE_CROP.imgH) * EYE_CROP.scale;
+    const dw = EYE_CROP.imgW * coverOut, dh = EYE_CROP.imgH * coverOut;
+    const kw = tw / EYE_CROP.frameW, kh = th / EYE_CROP.frameH;
+    const sx = (tw - dw) / 2 + EYE_CROP.offX * kw, sy = (th - dh) / 2 + EYE_CROP.offY * kh;
+    const c = document.createElement('canvas'); c.width = tw; c.height = th;
+    const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, tw, th);
+    ctx.drawImage(img, sx, sy, dw, dh);
+    const data = c.toDataURL('image/jpeg', 0.9);
+    S.eyeBgData = data; S.eyeBgPath = 'eye_bg';
+    S.eyeBgTip = '已设置裁剪后的本地护眼背景，仅护眼模式显示';
+    eyeCropCleanup(); EYE_CROP.show = false; S.showEyeBgSheet = false;
+    try { LS.set('eyebgdata', data); } catch (e2) { S.eyeBgTip = '本地存储空间不足，背景已应用但重启后可能丢失'; }
+    saveV10Settings();
+    if (!dark()) toast('已设置护眼背景，开启「护眼模式」后显示'); else toast('已设置护眼背景');
+    render();
+  } catch (e) { toast('裁剪保存失败，请换一张图片重试'); }
+}
+function bindEyeCrop() {
+  if (typeof EYE_CROP === 'undefined' || !EYE_CROP.show) return;
+  const stage = document.getElementById('eye-crop-stage');
+  const frame = document.getElementById('eye-crop-frame');
+  const imgEl = document.getElementById('eye-crop-img');
+  if (!stage || !frame || !imgEl) return;
+  // 每次重绘后重新测量取景框（9:20，放进舞台内）
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  if (sw > 0 && sh > 0) {
+    const fitW = Math.min(sw, sh * 9 / 20);
+    EYE_CROP.frameW = Math.max(1, Math.floor(fitW));
+    EYE_CROP.frameH = Math.max(1, EYE_CROP.frameW * 20 / 9);
+    frame.style.width = EYE_CROP.frameW + 'px';
+    frame.style.height = EYE_CROP.frameH + 'px';
+    const cover = Math.max(EYE_CROP.frameW / EYE_CROP.imgW, EYE_CROP.frameH / EYE_CROP.imgH);
+    EYE_CROP.baseW = EYE_CROP.imgW * cover; EYE_CROP.baseH = EYE_CROP.imgH * cover;
+    eyeCropClamp();
+    eyeCropPaint();
+  }
+  EYE_CROP.pointers.clear(); EYE_CROP.pinch = null; EYE_CROP.drag = null;
+  function rel(ev) { const r = frame.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }
+  frame.addEventListener('pointerdown', ev => {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    try { frame.setPointerCapture(ev.pointerId); } catch (e) {}
+    EYE_CROP.pointers.set(ev.pointerId, rel(ev));
+    if (EYE_CROP.pointers.size === 1) {
+      const p = EYE_CROP.pointers.values().next().value;
+      EYE_CROP.drag = { sx: p.x, sy: p.y, ox: EYE_CROP.offX, oy: EYE_CROP.offY };
+      EYE_CROP.pinch = null;
+    } else if (EYE_CROP.pointers.size === 2) {
+      const ps = Array.from(EYE_CROP.pointers.values());
+      const r = frame.getBoundingClientRect();
+      EYE_CROP.pinch = {
+        dist: Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) || 1,
+        midX: (ps[0].x + ps[1].x) / 2 - r.width / 2, midY: (ps[0].y + ps[1].y) / 2 - r.height / 2,
+        scale: EYE_CROP.scale, ox: EYE_CROP.offX, oy: EYE_CROP.offY
+      };
+      EYE_CROP.drag = null;
+    }
+    ev.preventDefault();
+  });
+  frame.addEventListener('pointermove', ev => {
+    if (!EYE_CROP.pointers.has(ev.pointerId)) return;
+    EYE_CROP.pointers.set(ev.pointerId, rel(ev));
+    if (EYE_CROP.pointers.size >= 2 && EYE_CROP.pinch) {
+      const ps = Array.from(EYE_CROP.pointers.values()).slice(0, 2);
+      const r = frame.getBoundingClientRect();
+      const midX = (ps[0].x + ps[1].x) / 2 - r.width / 2, midY = (ps[0].y + ps[1].y) / 2 - r.height / 2;
+      const ns = clamp(EYE_CROP.pinch.scale * (Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) / EYE_CROP.pinch.dist), 1, 4);
+      const k = ns / EYE_CROP.pinch.scale;
+      EYE_CROP.scale = ns;
+      EYE_CROP.offX = midX - (EYE_CROP.pinch.midX - EYE_CROP.pinch.ox) * k;
+      EYE_CROP.offY = midY - (EYE_CROP.pinch.midY - EYE_CROP.pinch.oy) * k;
+      eyeCropClamp(); eyeCropPaint();
+    } else if (EYE_CROP.pointers.size === 1 && EYE_CROP.drag) {
+      const p = EYE_CROP.pointers.values().next().value;
+      EYE_CROP.offX = EYE_CROP.drag.ox + (p.x - EYE_CROP.drag.sx);
+      EYE_CROP.offY = EYE_CROP.drag.oy + (p.y - EYE_CROP.drag.sy);
+      eyeCropClamp(); eyeCropPaint();
+    }
+    ev.preventDefault();
+  });
+  function endPointer(ev) {
+    if (!EYE_CROP.pointers.has(ev.pointerId)) return;
+    EYE_CROP.pointers.delete(ev.pointerId);
+    if (EYE_CROP.pointers.size === 1) {
+      const p = EYE_CROP.pointers.values().next().value;
+      EYE_CROP.drag = { sx: p.x, sy: p.y, ox: EYE_CROP.offX, oy: EYE_CROP.offY };
+      EYE_CROP.pinch = null;
+    } else if (EYE_CROP.pointers.size === 0) {
+      EYE_CROP.drag = null; EYE_CROP.pinch = null;
+    }
+  }
+  frame.addEventListener('pointerup', endPointer);
+  frame.addEventListener('pointercancel', endPointer);
+  frame.addEventListener('wheel', ev => {
+    ev.preventDefault();
+    const r = frame.getBoundingClientRect();
+    const cx = ev.clientX - r.left - r.width / 2, cy = ev.clientY - r.top - r.height / 2;
+    eyeCropZoomAt(cx, cy, EYE_CROP.scale * Math.exp(-ev.deltaY * 0.0015));
+  }, { passive: false });
+  if (bindEyeCrop._onResize) window.removeEventListener('resize', bindEyeCrop._onResize);
+  bindEyeCrop._onResize = () => { if (EYE_CROP.show) bindEyeCrop(); };
+  window.addEventListener('resize', bindEyeCrop._onResize);
+}
+
 // ================= 文件选择（头像 / 护眼背景） =================
 function bindFileInputs() {
   const av = document.getElementById('file-avatar');
@@ -337,33 +495,15 @@ function bindFileInputs() {
   if (eye) eye.addEventListener('change', e => {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
     if (f.type === 'image/gif') { S.eyeBgTip = '不支持动图，请换一张静态图片（GIF/视频/动态照片不能设为背景）'; render(); return; }
-    const fr = new FileReader();
-    fr.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const W = 1080, H = 2400; const iw = img.width, ih = img.height;
-          let sw, sh, sx, sy;
-          if (iw / ih > W / H) { sh = ih; sw = ih * W / H; sx = (iw - sw) / 2; sy = 0; }
-          else { sw = iw; sh = iw * H / W; sx = 0; sy = (ih - sh) / 2; }
-          const c = document.createElement('canvas'); c.width = W; c.height = H;
-          const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
-          const data = c.toDataURL('image/jpeg', 0.9);
-          S.eyeBgData = data; S.eyeBgPath = 'eye_bg';
-          S.eyeBgTip = '已设置裁剪后的本地护眼背景，仅护眼模式显示';
-          S.showEyeBgSheet = false;
-          try { LS.set('eyebgdata', data); } catch (e2) { S.eyeBgTip = '本地存储空间不足，背景已应用但重启后可能丢失'; }
-          saveV10Settings(); render();
-        } catch (e2) { S.eyeBgTip = '裁剪保存失败，请换一张图片重试'; render(); }
-      };
-      img.onerror = () => { S.eyeBgTip = '仅支持静态图片，视频或动态照片请换一张；无法读取的文件已保留原背景，请换一张试试'; render(); };
-      img.src = fr.result;
-    };
-    fr.readAsDataURL(f);
+    if (f.type && !f.type.startsWith('image/')) { S.eyeBgTip = '请选择图片文件（静态图片）'; render(); return; }
+    try {
+      const url = URL.createObjectURL(f);
+      startEyeCrop(url, true); // 先进入可拖动/缩放的 9:20 取景界面，点「完成」才裁剪保存
+    } catch (e2) {
+      S.eyeBgTip = '无法读取这张图片，请换一张静态图片'; render();
+    }
   });
 }
-
 // ================= 考试计时 =================
 function examTick() {
   if (S.examMode !== 2) return;

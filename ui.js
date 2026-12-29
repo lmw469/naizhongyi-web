@@ -35,6 +35,7 @@ function render() {
       if (selS != null) { try { el.setSelectionRange(selS, selE); } catch (e) {} }
     }
   }
+  if (typeof bindEyeCrop === 'function') { try { bindEyeCrop(); } catch (e) {} }
 }
 function bgHtml() {
   const d = dark();
