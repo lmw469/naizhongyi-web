@@ -1,6 +1,8 @@
-﻿# 奶中医 Web / PWA
+# 奶中医 Web / PWA
 
-**在线地址**：<https://lmw469.github.io/naizhongyi-web/>（GitHub Pages，`main` 分支根目录）
+**国内在线地址（推荐）**：<https://cheerful-condor-d5ffsmrw7c46860e-1587925973.tcloudbaseapp.com/deploy-cloudbase/index.html>（腾讯云 CloudBase 静态网站托管，国内 CDN，首次打开需点一次“确定访问”）
+
+**备用地址**：<https://lmw469.github.io/naizhongyi-web/>（GitHub Pages，`main` 分支根目录）
 
 「奶中医」的网页版（PWA），功能对齐安卓 v11 / 原生 iOS v2.0（build 11）：
 
