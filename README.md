@@ -113,5 +113,6 @@ $exe="$env:LOCALAPPDATA\Programs\DeepSeek Harness\DeepSeek Harness.exe"
 - **超时与重试**：每个数据请求带超时（`AbortController`）；约 14 秒拿不到数据会明确提示失败原因并给「重新加载」按钮，不再无限停在“正在载入题库…”。
 - **镜像兜底**：数据请求按顺序尝试：本站 `data/*.json` → `cdn.jsdelivr.net` 镜像 → `fastly.jsdelivr.net` 镜像 → `gcore.jsdelivr.net` 镜像；镜像只用于数据 JSON，App 壳与 Service Worker 仍来自本站。
 - **Service Worker 导航改为缓存优先**：已访问过的用户弱网/断网也能秒开（后台再刷新 index.html 缓存）；新版本仍通过 `CACHE` 版本号 + “发现新版本 · 点此更新”提示切换。`data/quiz.json` 不再进预缓存（由 App 后台加载时运行时缓存，离线仍可用）。
+- **脚本多源兜底**：index.html 内联加载器依次加载 `core.js / logic.js / ui / ui-more / main`，优先本站；任一文件报错或 9 秒无响应就自动换到 `cdn.jsdelivr` → `fastly.jsdelivr` → `gcore.jsdelivr` 镜像源，后续文件沿用可用源。即使 github.io 只有 index.html 能打开，App 仍有机会完整启动。
 - **启动看门狗**：index.html 内联一段小脚本，12 秒还没进入界面会显示“载入时间较长…”并列出加载失败的文件名 + 「重新加载」按钮。
 - 已知：`github.io` 在国内部分移动网络仍可能整体超时；如果仍打不开，建议改用国内可直连的静态托管（腾讯云 EdgeOne Pages 免费套餐，需微信扫码登录并实名）——Gitee Pages 免费版已于 2024-05 下线，无法使用。

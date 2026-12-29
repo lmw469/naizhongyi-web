@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -58,10 +58,47 @@
     }, 12000);
   })();
   </script>
-  <script src="core.js"></script>
-  <script src="logic.js"></script>
-  <script src="ui.js"></script>
-  <script src="ui-more.js"></script>
-  <script src="main.js"></script>
+  <script>
+  // 脚本多源加载：优先本站（GitHub Pages），onerror 或 9 秒无响应时自动换到 jsDelivr 镜像（cdn / fastly / gcore）。
+  // 这样即使 github.io 在国内网络下部分文件卡住，只要 index.html 能打开，App 仍能完成启动。
+  (function () {
+    var FILES = ['core.js', 'logic.js', 'ui.js', 'ui-more.js', 'main.js'];
+    var MIRRORS = ['', 'https://cdn.jsdelivr.net/gh/lmw469/naizhongyi-web@main/', 'https://fastly.jsdelivr.net/gh/lmw469/naizhongyi-web@main/', 'https://gcore.jsdelivr.net/gh/lmw469/naizhongyi-web@main/'];
+    var fileIdx = 0, baseIdx = 0;
+    function showFail(f) {
+      window.__bootErrors = window.__bootErrors || [];
+      window.__bootErrors.push(f);
+      var msg = document.getElementById('boot-msg');
+      if (msg) msg.textContent = '脚本加载失败：' + f + '（已自动尝试备用源）';
+      var sub = document.getElementById('boot-sub');
+      if (sub) sub.textContent = '请检查网络后点下方按钮重试';
+      var btn = document.getElementById('boot-retry');
+      if (btn) btn.style.display = 'inline-block';
+    }
+    function loadNext() {
+      if (fileIdx >= FILES.length) { try { window.__nzyLoadDone = true; } catch (e) {} return; }
+      var f = FILES[fileIdx], base = MIRRORS[baseIdx];
+      var s = document.createElement('script');
+      s.src = base + f;
+      s.async = false;
+      var done = false, to = 0;
+      function nextSource() {
+        clearTimeout(to);
+        try { if (s.parentNode) s.parentNode.removeChild(s); } catch (e) {}
+        baseIdx = (baseIdx + 1) % MIRRORS.length;
+        if (baseIdx === 0) { showFail(f); return; }
+        loadNext();
+      }
+      s.onload = function () {
+        if (done) return; done = true; clearTimeout(to);
+        fileIdx++; loadNext();
+      };
+      s.onerror = function () { if (done) return; done = true; nextSource(); };
+      to = setTimeout(function () { if (done) return; done = true; nextSource(); }, 9000);
+      document.body.appendChild(s);
+    }
+    setTimeout(loadNext, 0);
+  })();
+  </script>
 </body>
 </html>

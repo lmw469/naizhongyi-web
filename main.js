@@ -555,4 +555,4 @@ async function init() {
   render();
   setInterval(examTick, 1000);
 }
-window.addEventListener('DOMContentLoaded', init);
+if (document.readyState === 'loading') { window.addEventListener('DOMContentLoaded', init); } else { init(); }
