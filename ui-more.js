@@ -270,6 +270,7 @@ function avatarHtml(size, radius, textSize) {
 }
 
 function mineReportView() {
+  if (!QUIZ_READY) return quizLoadingHtml();
   const att = Object.keys(S.wrongObj).reduce((a, k) => a + (S.wrongObj[k].attempts || 0), 0);
   const cor = Object.keys(S.wrongObj).reduce((a, k) => a + (S.wrongObj[k].correct || 0), 0);
   const acc = att > 0 ? Math.floor(cor * 100 / att) : 0;

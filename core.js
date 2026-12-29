@@ -1,4 +1,4 @@
-/* 奶中医 Web/PWA — core.js：数据、状态、持久化、工具函数 */
+﻿/* 奶中医 Web/PWA — core.js：数据、状态、持久化、工具函数 */
 'use strict';
 
 // ---------- 版本 / 常量 ----------
@@ -19,6 +19,14 @@ const SV = {
 // ---------- 数据资产 ----------
 let CARDS = [], CLOZE = [], COMPARE = [], CHAPTERS = [], QUICK = [];
 let APP_READY = false;
+// 中药习题题库（约 1MB）不阻塞首屏：先加载必需数据，题库随后台加载
+let QUIZ_READY = false;
+let QUIZ_ERROR = '';
+let _quizPromise = null;
+let _quizRestored = false;
+let _hashQChSet = false;
+// 数据源：优先本站（GitHub Pages），失败/超时后改用 jsDelivr 镜像（国内网络下更稳）
+const DATA_MIRRORS = ['', 'https://cdn.jsdelivr.net/gh/lmw469/naizhongyi-web@main/', 'https://fastly.jsdelivr.net/gh/lmw469/naizhongyi-web@main/', 'https://gcore.jsdelivr.net/gh/lmw469/naizhongyi-web@main/'];
 
 // ---------- 全局状态 ----------
 function defaultState() {
@@ -173,18 +181,76 @@ function applyThemeVars() {
 }
 
 // ---------- 加载与合并 ----------
-async function fetchJSON(url) {
-  const r = await fetch(url, { cache: 'no-cache' });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return await r.json();
+async function fetchJSON(url, timeoutMs) {
+  const ms = timeoutMs || 10000;
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) {} }, ms);
+  try {
+    const opt = { cache: 'no-cache' };
+    if (ctrl) opt.signal = ctrl.signal;
+    const r = await fetch(url, opt);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } catch (e) {
+    const msg = (e && e.name === 'AbortError') ? '网络超时' : ((e && e.message) ? e.message : '网络错误');
+    throw new Error(msg);
+  } finally { clearTimeout(timer); }
+}
+// 依次尝试：本站相对路径 → jsDelivr 镜像 → fastly 镜像；每次都有超时，避免无限等待
+async function fetchJSONWithFallback(rel, timeoutMs) {
+  let lastErr = null;
+  for (const base of DATA_MIRRORS) {
+    try { return await fetchJSON(base + rel, timeoutMs || 9000); }
+    catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('网络错误');
+}
+// 按需/后台加载中药习题题库；返回 Promise<boolean>。失败时可再次调用（force=true）重试。
+function ensureQuizLoaded(force) {
+  if (QUIZ_READY) return Promise.resolve(true);
+  if (_quizPromise && !force) return _quizPromise;
+  QUIZ_ERROR = '';
+  _quizPromise = fetchJSONWithFallback('data/quiz.json', 12000).then(arr => {
+    CHAPTERS = Array.isArray(arr) ? arr : [];
+    QUIZ_READY = true; QUIZ_ERROR = ''; _quizPromise = null;
+    try { restoreQuizProgress(); } catch (e) {}
+    try { render(); } catch (e) {}
+    return true;
+  }).catch(err => {
+    QUIZ_READY = false; QUIZ_ERROR = (err && err.message) ? err.message : '网络异常';
+    _quizPromise = null;
+    try { render(); } catch (e) {}
+    return false;
+  });
+  return _quizPromise;
+}
+// 题库首次加载完成后恢复上次章节/题号（quizpos）；并兜底校正非法章节
+function restoreQuizProgress() {
+  if (!CHAPTERS.length) return;
+  if (!_quizRestored) {
+    _quizRestored = true;
+    if (_hashQChSet) { /* 深链 #qch=… 优先于上次保存的进度 */ } else try {
+      const prog = (LS.get('quizpos', '') || '').split(':');
+      if (prog.length >= 2) {
+        const ci = parseInt(prog[0], 10), qi = parseInt(prog[1], 10);
+        if (!isNaN(ci) && !isNaN(qi) && ci >= 0 && ci < CHAPTERS.length) {
+          S.qCh = ci; S.qIdx = clamp(qi, 0, Math.max(CHAPTERS[ci].questions.length - 1, 0));
+        }
+      }
+    } catch (e) {}
+  }
+  if (!(S.qCh >= 0 && S.qCh < CHAPTERS.length)) S.qCh = Math.min(8, Math.max(0, CHAPTERS.length - 1));
+  const ch = CHAPTERS[S.qCh];
+  if (ch) S.qIdx = clamp(S.qIdx, 0, Math.max(ch.questions.length - 1, 0));
 }
 
 async function loadAll() {
-  const [cards, cloze, compare, chapters, quick] = await Promise.all([
-    fetchJSON('data/cards.json'), fetchJSON('data/cloze.json'), fetchJSON('data/compare.json'),
-    fetchJSON('data/quiz.json'), fetchJSON('data/quick.json')
+  // 首屏只等必需数据（卡片/挖空/对比/快快记，约 0.5MB）；中药习题题库（约 1MB）不阻塞首屏
+  const [cards, cloze, compare, quick] = await Promise.all([
+    fetchJSONWithFallback('data/cards.json', 12000), fetchJSONWithFallback('data/cloze.json', 12000),
+    fetchJSONWithFallback('data/compare.json', 12000), fetchJSONWithFallback('data/quick.json', 12000)
   ]);
-  CLOZE = cloze; COMPARE = compare; CHAPTERS = chapters; QUICK = quick;
+  CLOZE = cloze; COMPARE = compare; QUICK = quick;
 
   // 合并卡片（同原生：内容+进度，自定义追加，删除的种子不恢复）
   const delList = (LS.get('deletedids', '') || '').split(',').filter(Boolean);
@@ -264,6 +330,8 @@ async function loadAll() {
     }
   }
   APP_READY = true;
+  // 后台加载习题题库；进入「中药习题」或「学习报告」时会自动等待/重试
+  ensureQuizLoaded();
 }
 
 // ---------- 持久化 ----------

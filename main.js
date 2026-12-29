@@ -15,7 +15,8 @@ function scheduleSearchRender() { clearTimeout(_searchT); _searchT = setTimeout(
 
 // ================= 通用小动作 =================
 function setTab(i) { S.tab = i; S.mineSub = 0; if (i === 1) { S.duePos = 0; S.flipped = false; } render(); }
-function setMineSub(i) { S.mineSub = i; render(); }
+function setMineSub(i) { S.mineSub = i; if (i === 3 && !QUIZ_READY) { ensureQuizLoaded(); } render(); }
+function retryQuizLoad() { QUIZ_ERROR = ''; _quizPromise = null; ensureQuizLoaded(true); render(); }
 function inputField(name, value) {
   if (name === 'herbKw') { S.herbKw = value; S.herbSearchPick = ''; S.herbQuickPick = ''; if (!_composing) scheduleSearchRender(); return; }
   if (name === 'quickKw') { S.quickKw = value; if (value.trim() && S.quickPickCi >= 0) { S.quickPickCi = -1; S.quickPickGi = -1; S.quickPickShow = false; } if (!_composing) scheduleSearchRender(); return; }
@@ -25,7 +26,7 @@ function inputField(name, value) {
 }
 
 // ================= 练习：挖空 / 对比 / 习题 / 考试 =================
-function setLearnMode(i) { S.learnMode = i; render(); }
+function setLearnMode(i) { S.learnMode = i; if (i === 2 && !QUIZ_READY) { ensureQuizLoaded(); } render(); }
 function pickCloze(oi) {
   if (S.clozePick) return;
   const idx = clamp(S.clozeIdx, 0, CLOZE.length - 1), item = CLOZE[idx]; if (!item) return;
@@ -531,7 +532,7 @@ function applyHash() {
   if (p.dark !== undefined) S.darkMode = p.dark === '1';
   if (p.mine !== undefined) { S.tab = 3; S.mineSub = parseInt(p.mine, 10) || 0; }
   if (p.herb !== undefined) { S.tab = 2; S.herbViewMode = p.herb; }
-  if (p.qch !== undefined) { S.qCh = clamp(parseInt(p.qch, 10) || 0, 0, CHAPTERS.length - 1); S.qIdx = 0; }
+  if (p.qch !== undefined) { _hashQChSet = true; const qc = parseInt(p.qch, 10) || 0; S.qCh = CHAPTERS.length ? clamp(qc, 0, CHAPTERS.length - 1) : qc; S.qIdx = 0; }
   if (p.showquiz !== undefined) { S.tab = 0; S.learnMode = 2; }
   if (p.exam !== undefined) { S.tab = 0; S.learnMode = 2; S.examMode = parseInt(p.exam, 10) || 0; }
 }
@@ -544,11 +545,13 @@ async function init() {
   try { await loadAll(); }
   catch (e) {
     const app = document.getElementById('app');
-    if (app) app.innerHTML = '<div style="padding:90px 24px;text-align:center;font-size:15px;color:#7A5B40">题库数据加载失败：' + esc(String(e && e.message || e)) + '<br><br>请检查网络后刷新页面重试</div>';
+    if (app) app.innerHTML = '<div style="padding:70px 24px;text-align:center;font-size:15px;color:#7A5B40;line-height:1.8">题库数据加载失败：' + esc(String(e && e.message || e)) + '<br><span style="font-size:12px;color:#9C7B5E">请检查网络（首次打开需下载约 0.5MB 数据），点下方按钮重试</span><br><br><button onclick="location.reload()" style="padding:10px 22px;border-radius:10px;border:1px solid #9C6B3F;background:#5C9442;color:#fff;font-size:14px;font-weight:700">重新加载</button></div>';
     return;
   }
   applyHash();
   afterLoadReminder();
+  // 如果直接落在需要习题题库的页面（中药习题 / 学习报告 / 考试），立刻加载题库（显示加载中，完成后自动重绘）
+  if ((S.tab === 0 && S.learnMode === 2) || (S.tab === 3 && S.mineSub === 3)) { if (!QUIZ_READY) ensureQuizLoaded(); }
   render();
   setInterval(examTick, 1000);
 }

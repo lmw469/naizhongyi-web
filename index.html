@@ -17,9 +17,47 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="app"><div style="padding-top:120px;text-align:center;color:#7A5B40;font-size:15px">正在载入题库…</div></div>
+  <div id="app">
+    <div style="padding-top:110px;text-align:center;color:#7A5B40;font-size:15px;line-height:1.9">
+      <div id="boot-msg">正在载入题库…</div>
+      <div id="boot-sub" style="font-size:12px;color:#9C7B5E;margin-top:8px">首次打开需联网下载约 0.5MB 数据；题库其余部分随后台加载</div>
+      <button id="boot-retry" onclick="location.reload()" style="display:none;margin-top:16px;padding:10px 22px;border-radius:10px;border:1px solid #9C6B3F;background:#5C9442;color:#fff;font-size:14px;font-weight:700">重新加载</button>
+    </div>
+  </div>
   <input type="file" id="file-avatar" accept="image/*" class="hidden-file">
   <input type="file" id="file-eye" accept="image/*" class="hidden-file">
+  <script>
+  // 启动看门狗：脚本/数据加载卡住超过 12 秒时给出可操作的提示与重试按钮（避免一直停在“正在载入题库…”）
+  (function () {
+    window.__bootErrors = [];
+    window.addEventListener('error', function (ev) {
+      try {
+        var t = ev && ev.target;
+        if (t && (t.src || t.href)) {
+          var u = String(t.src || t.href);
+          window.__bootErrors.push(u.split('/').pop().split('?')[0]);
+        }
+      } catch (e) {}
+    }, true);
+    setTimeout(function () {
+      try {
+        if (!document.getElementById('boot-msg') || document.querySelector('#app .wrap')) return;
+        var msg = document.getElementById('boot-msg');
+        if (msg) msg.textContent = '载入时间较长…';
+        var sub = document.getElementById('boot-sub');
+        if (sub) {
+          var tip = '当前网络较慢或无法访问本站资源（github.io 在国内部分网络不稳定），请切换 Wi‑Fi / 移动数据后再试。';
+          if (window.__bootErrors && window.__bootErrors.length) {
+            tip = '有文件加载失败：' + window.__bootErrors.join('、') + '。' + tip;
+          }
+          sub.textContent = tip;
+        }
+        var btn = document.getElementById('boot-retry');
+        if (btn) btn.style.display = 'inline-block';
+      } catch (e) {}
+    }, 12000);
+  })();
+  </script>
   <script src="core.js"></script>
   <script src="logic.js"></script>
   <script src="ui.js"></script>

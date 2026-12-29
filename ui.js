@@ -180,10 +180,24 @@ function compareQuizOverlayHtml() {
 
 // ================= 中药习题 =================
 function quizView() {
+  if (!QUIZ_READY) return quizLoadingHtml();
   if (S.examMode === 1) return examSetupView();
   if (S.examMode === 2) return examRunView();
   if (S.examMode === 3) return examResultView();
   return quizMainView();
+}
+function quizLoadingHtml() {
+  let h = '<div style="padding:46px 22px;text-align:center">';
+  if (QUIZ_ERROR) {
+    h += '<div class="bold" style="font-size:16px;color:var(--wood);margin-bottom:8px">题库加载失败</div>';
+    h += '<div class="small" style="color:var(--sub);line-height:1.7;margin-bottom:14px">' + esc(QUIZ_ERROR) + '<br>请检查网络后重试（首次打开需下载约 0.5MB 题库）</div>';
+    h += '<button class="btn btn-green" style="padding:10px 20px;border-radius:10px" onclick="retryQuizLoad()">重新加载题库</button>';
+  } else {
+    h += '<div class="bold" style="font-size:16px;color:var(--wood);margin-bottom:8px">正在加载中药习题题库…</div>';
+    h += '<div class="small" style="color:var(--sub);line-height:1.7">第一次加载（29 章 6467 题）需要一点时间；挖空填空、易混对比、复习、药典这些功能可以直接用，不用等</div>';
+  }
+  h += '</div>';
+  return h;
 }
 function quizMainView() {
   const poolSize = quizPoolSize();
