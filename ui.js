@@ -92,19 +92,22 @@ function clozeView() {
   h += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px"><span class="pill" style="background:' + C.green + '">' + esc(item.deck) + '</span><span class="small bold" style="color:var(--sub)">' + (idx + 1) + ' / ' + list.length + '</span></div>';
   h += '<div style="font-size:' + fs(21) + 'px;font-weight:800;margin-bottom:12px">' + esc(item.title) + '</div>';
   const blankTxt = picked ? (' ' + picked + ' ') : '  _____  ';
-  const blankStyle = 'color:' + (picked ? '#FFFFFF' : C.wood) + ';font-weight:800';
+  const blankOk = picked === item.correctWord;
+  const blankStyle = picked
+    ? ('color:' + (blankOk ? '#FFFFFF' : C.wrongOptionLetter) + ';font-weight:800;background:' + (blankOk ? C.green : C.wrongOptionBg) + ';border-radius:6px;padding:1px 4px')
+    : ('color:' + C.text + ';font-weight:800');
   h += '<div style="font-size:' + fs(17) + 'px;line-height:' + fs(31) + 'px;word-break:break-word">' + esc(item.sentenceBefore) + '<span style="' + blankStyle + '">' + esc(blankTxt) + '</span>' + esc(item.sentenceAfter) + '</div>';
   h += '</div>';
   // 选项
   h += '<div style="margin-top:12px">';
   item.options.forEach((opt, oi) => {
-    let fg = C.text, bg = C.card;
+    let fg = C.text, bg = C.card, borderCol = C.woodLight;
     if (picked) {
       if (opt === item.correctWord) { bg = C.green; fg = '#FFFFFF'; }
-      else if (picked === opt) { bg = C.danger; fg = '#FFFFFF'; }
+      else if (picked === opt) { bg = C.wrongOptionBg; fg = '#FFFFFF'; borderCol = C.wrongOptionBorder; }
       else bg = C.cardDark;
     }
-    h += '<button class="btn btn-block" style="height:44px;border-radius:10px;font-size:' + fs(15) + 'px;font-weight:800;margin-bottom:9px;background:' + bg + ';color:' + fg + ';border:1px solid ' + C.woodLight + '" onclick="pickCloze(' + oi + ')">' + esc(opt) + '</button>';
+    h += '<button class="btn btn-block" style="height:44px;border-radius:10px;font-size:' + fs(15) + 'px;font-weight:800;margin-bottom:9px;background:' + bg + ';color:' + fg + ';border:1px solid ' + borderCol + '" onclick="pickCloze(' + oi + ')">' + esc(opt) + '</button>';
   });
   h += '</div>';
   if (picked) {
@@ -163,9 +166,11 @@ function compareQuizOverlayHtml() {
     h += '<div class="bold" style="font-size:' + fs(16) + 'px;line-height:' + fs(25) + 'px;margin-bottom:10px">' + esc(q.prompt) + '</div>';
     q.options.forEach((opt, oi) => {
       let bg = oi % 2 === 0 ? C.card : C.cardDark;
-      if (picked) { if (opt === q.correct) bg = C.green; else if (picked === opt) bg = C.danger; else bg = C.cardDark; }
+      const isWrongPick = picked && picked === opt && opt !== q.correct;
+      if (picked) { if (opt === q.correct) bg = C.green; else if (picked === opt) bg = C.wrongOptionBg; else bg = C.cardDark; }
       const letterCol = picked ? '#fff' : C.wood;
-      h += '<button class="opt" style="background:' + bg + ';align-items:flex-start" onclick="cmpQuizPick(' + oi + ')"><span class="letter" style="color:' + letterCol + '">' + String.fromCharCode(65 + oi) + '.</span><span class="otext" style="font-size:' + fs(14) + 'px;line-height:' + fs(21) + 'px">' + esc(opt) + '</span></button>';
+      const borderCol = isWrongPick ? C.wrongOptionBorder : C.woodLight;
+      h += '<button class="opt" style="background:' + bg + ';align-items:flex-start;border-color:' + borderCol + '" onclick="cmpQuizPick(' + oi + ')"><span class="letter" style="color:' + letterCol + '">' + String.fromCharCode(65 + oi) + '.</span><span class="otext" style="font-size:' + fs(14) + 'px;line-height:' + fs(21) + 'px">' + esc(opt) + '</span></button>';
     });
     if (picked) {
       const ok = picked === q.correct;
@@ -250,15 +255,17 @@ function quizMainView() {
   q.options.forEach((opt, oi) => {
     const letter = quizOptionLetter(q, oi, opt);
     const isCorrectPick = ans.includes(letter), isPicked = S.picked.includes(letter);
+    const isWrongPicked = S.submitted && isPicked && !isCorrectPick;
     let bg;
     if (!S.submitted) bg = isPicked ? C.picked : C.card;
     else if (isCorrectPick) bg = isPicked ? C.green : C.correctBg;
-    else bg = isPicked ? C.danger : C.cardDark;
+    else bg = isPicked ? C.wrongOptionBg : C.cardDark;
     let letterCol;
-    if (S.submitted) letterCol = isCorrectPick ? '#fff' : C.wood; else letterCol = isPicked ? '#fff' : C.wood;
-    h += '<button class="opt" style="background:' + bg + ';align-items:center;border:1px solid var(--wood-light)" onclick="pickQuizOption(' + oi + ')"><span class="letter" style="color:' + letterCol + '">' + (oi < 26 ? String.fromCharCode(65 + oi) + '.' : '') + '</span><span class="otext" style="font-size:' + fs(15) + 'px;color:var(--text)">' + esc(opt) + '</span>';
+    if (S.submitted) letterCol = isCorrectPick ? '#fff' : (isPicked ? C.wrongOptionLetter : C.wood); else letterCol = isPicked ? '#fff' : C.wood;
+    const borderCol = isWrongPicked ? C.wrongOptionBorder : C.woodLight;
+    h += '<button class="opt" style="background:' + bg + ';align-items:center;border:1px solid ' + borderCol + '" onclick="pickQuizOption(' + oi + ')"><span class="letter" style="color:' + letterCol + '">' + (oi < 26 ? String.fromCharCode(65 + oi) + '.' : '') + '</span><span class="otext" style="font-size:' + fs(15) + 'px;color:var(--text)">' + esc(opt) + '</span>';
     if (S.submitted && isCorrectPick && !isPicked) h += '<span class="pill pill-mini" style="background:' + C.darkGreen + ';flex-shrink:0">漏选</span>';
-    if (S.submitted && !isCorrectPick && isPicked) h += '<span class="pill pill-mini" style="background:' + C.danger + ';flex-shrink:0">错选</span>';
+    if (S.submitted && !isCorrectPick && isPicked) h += '<span class="pill pill-mini" style="background:' + C.wrongBadgeBg + ';color:' + C.wrongBadgeText + ';flex-shrink:0">错选</span>';
     h += '</button>';
   });
   h += '</div>';

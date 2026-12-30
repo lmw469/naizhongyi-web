@@ -1,4 +1,4 @@
-﻿/* 奶中医 Web/PWA — main.js：交互动作、TTS、文件处理、Service Worker、初始化 */
+/* 奶中医 Web/PWA — main.js：交互动作、TTS、文件处理、Service Worker、初始化 */
 'use strict';
 
 const HU = {
@@ -27,6 +27,17 @@ function inputField(name, value) {
 
 // ================= 练习：挖空 / 对比 / 习题 / 考试 =================
 function setLearnMode(i) { S.learnMode = i; if (i === 2 && !QUIZ_READY) { ensureQuizLoaded(); } render(); }
+function scrollMainToBottom() {
+  setTimeout(() => {
+    const el = document.getElementById('content');
+    if (!el) return;
+    try { el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); } catch (e) { el.scrollTop = el.scrollHeight; }
+  }, 80);
+}
+function scrollMainTop() {
+  const el = document.getElementById('content');
+  if (el) el.scrollTop = 0;
+}
 function pickCloze(oi) {
   if (S.clozePick) return;
   const idx = clamp(S.clozeIdx, 0, CLOZE.length - 1), item = CLOZE[idx]; if (!item) return;
@@ -36,9 +47,10 @@ function pickCloze(oi) {
   const match = CARDS.find(c => c.question.includes(key));
   if (match) markLearnedToday(match.id);
   render();
+  scrollMainToBottom();
 }
-function clozePrev() { S.clozeIdx = (clamp(S.clozeIdx, 0, CLOZE.length - 1) - 1 + CLOZE.length) % CLOZE.length; S.clozePick = ''; render(); }
-function clozeNext() { S.clozeIdx = (clamp(S.clozeIdx, 0, CLOZE.length - 1) + 1) % CLOZE.length; S.clozePick = ''; render(); }
+function clozePrev() { S.clozeIdx = (clamp(S.clozeIdx, 0, CLOZE.length - 1) - 1 + CLOZE.length) % CLOZE.length; S.clozePick = ''; render(); scrollMainTop(); }
+function clozeNext() { S.clozeIdx = (clamp(S.clozeIdx, 0, CLOZE.length - 1) + 1) % CLOZE.length; S.clozePick = ''; render(); scrollMainTop(); }
 function setCompareCat(cat) { switchCompareCategory(cat); render(); }
 function cmpPrev() { const len = currentComparePairs().length; if (!len) return; setCompareIndex(clamp(S.compareIndex, 0, len - 1) - 1); render(); }
 function cmpNext() { const len = currentComparePairs().length; if (!len) return; recordStudy(); setCompareIndex(clamp(S.compareIndex, 0, len - 1) + 1); render(); }

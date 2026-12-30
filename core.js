@@ -1,9 +1,9 @@
-﻿/* 奶中医 Web/PWA — core.js：数据、状态、持久化、工具函数 */
+/* 奶中医 Web/PWA — core.js：数据、状态、持久化、工具函数 */
 'use strict';
 
 // ---------- 版本 / 常量 ----------
-const APP_VERSION = '2.0';
-const APP_BUILD = 11;
+const APP_VERSION = '2.2';
+const APP_BUILD = 13;
 const UPDATE_MANIFEST_URL = 'https://gitee.com/limengweidawang/naizhongyi/raw/master/update.json';
 const CLOUD_REGISTRY_URL = 'https://api.jsonstorage.net/v1/json/c5ccf1df-20c4-452a-b3f9-fcd329b783d4/ee2ae994-18c5-486b-b836-b86dcf8f78ce';
 const CLOUD_KEY_BUILTIN = '61f20a41-e0b5-4f1a-8eaf-0c0be6263981';
@@ -129,14 +129,19 @@ function themeColors() {
     accent: d ? '#8FB3A4' : SV.GREEN,
     accentLight: d ? '#B6CCC2' : '#FFFFFF',
     green: d ? '#3F6458' : SV.GREEN,
-    danger: d ? '#16181A' : SV.RED,
-    dangerText: d ? '#F3F5F4' : '#FFFFFF',
+    danger: d ? '#A2483A' : SV.RED,
+    dangerText: d ? '#EDA391' : '#A8402C',
     gold: d ? '#8FB3A4' : SV.GOLD,
     amberBg: d ? 'rgba(38,66,58,0.70)' : '#F6E3B4',
     amberText: d ? '#B6CCC2' : '#7A4112',
     divider: d ? 'rgba(255,255,255,0.20)' : '#D8C39E',
     picked: d ? 'rgba(38,66,58,0.70)' : '#F2D28B',
-    wrongText: d ? '#F3F5F4' : SV.RED,
+    wrongText: d ? '#EDA391' : '#A8402C',
+    wrongOptionBg: d ? 'rgba(120,60,50,0.88)' : SV.RED,
+    wrongOptionBorder: d ? 'rgba(217,147,128,0.70)' : SV.WOOD_LIGHT,
+    wrongOptionLetter: d ? '#FFE7DF' : '#FFFFFF',
+    wrongBadgeBg: d ? '#A85041' : SV.RED,
+    wrongBadgeText: d ? '#FFF1EC' : '#FFFFFF',
     darkGreen: d ? '#26423A' : SV.GOLD,
     correctBg: d ? 'rgba(63,100,88,0.70)' : '#CDE6B5',
     summaryText: d ? '#F4F6F5' : '#111111',
@@ -169,6 +174,11 @@ function applyThemeVars() {
   r.setProperty('--divider', C.divider);
   r.setProperty('--picked', C.picked);
   r.setProperty('--wrong-text', C.wrongText);
+  r.setProperty('--wrong-option-bg', C.wrongOptionBg);
+  r.setProperty('--wrong-option-border', C.wrongOptionBorder);
+  r.setProperty('--wrong-option-letter', C.wrongOptionLetter);
+  r.setProperty('--wrong-badge-bg', C.wrongBadgeBg);
+  r.setProperty('--wrong-badge-text', C.wrongBadgeText);
   r.setProperty('--dark-green', C.darkGreen);
   r.setProperty('--correct-bg', C.correctBg);
   r.setProperty('--summary-text', C.summaryText);
