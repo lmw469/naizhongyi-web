@@ -185,10 +185,10 @@ function compareQuizOverlayHtml() {
 
 // ================= 中药习题 =================
 function quizView() {
-  if (!QUIZ_READY) return quizLoadingHtml();
   if (S.examMode === 1) return examSetupView();
   if (S.examMode === 2) return examRunView();
   if (S.examMode === 3) return examResultView();
+  if (!QUIZ_READY) return quizLoadingHtml();
   return quizMainView();
 }
 function quizLoadingHtml() {
@@ -397,24 +397,15 @@ function quizJumpOverlayHtml() {
 
 // ================= 模拟考试 =================
 function examSetupView() {
-  let h = '<div style="padding:8px 18px 16px"><div class="bold" style="font-size:18px;margin-bottom:12px">模拟考试设置</div>';
-  h += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="bold" style="font-size:13px;color:var(--wood)">考试范围</span><span class="bold small grow right" style="color:' + C.accent + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(examScopeSummary()) + '</span></div>';
+  let h = '<div style="padding:8px 18px 16px"><div class="bold" style="font-size:18px;margin-bottom:12px">模拟考试</div>';
+  h += '<div class="small" style="color:var(--sub);line-height:1.7;margin-bottom:12px">题目来自原网站模拟考试，共 ' + EXAM_PAPERS.length + ' 套整卷，每套 100 题、限时 90 分钟；按原卷题序作答。</div>';
+  h += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="bold" style="font-size:13px;color:var(--wood)">选择试卷</span><span class="bold small grow right" style="color:' + C.accent + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(examPaperPickLabel()) + '</span></div>';
   h += '<div class="chip-line">';
-  h += '<span class="chip' + (S.examScopeIdxs.length === 0 ? ' on' : '') + '" onclick="setExamScopeAll()">全卷</span>';
-  CHAPTERS.forEach((ch, idx) => {
-    const sel = S.examScopeIdxs.includes(idx);
-    const title = ch.title.length > 10 ? ch.title.slice(0, 10) + '…' : ch.title;
-    h += '<span class="chip' + (sel ? ' on' : '') + '" onclick="toggleExamScope(' + idx + ')">' + (sel ? '✓ ' : '') + esc(title) + '</span>';
-  });
-  h += '</div><div class="small" style="color:var(--sub);margin:6px 0 10px">可多选章节；再点已选章节可取消，未选任何章节时按全卷随机。</div>';
-  h += '<div class="bold" style="font-size:13px;color:var(--wood);margin-bottom:6px">题型筛选</div><div class="chip-line">';
-  ['全部', 'A', 'B', 'D', 'X', '判断'].forEach((kind, ki) => { const sel = kind === '全部' ? S.examTypes.length === 0 : S.examTypes.includes(kind); h += '<span class="chip' + (sel ? ' on' : '') + '" onclick="toggleExamType(' + ki + ')">' + esc(quizTypeTextOf(kind)) + '</span>'; });
-  h += '</div><div class="small" style="color:var(--sub);margin:6px 0 10px">可多选题型；未选具体题型时等于全部题型，再点已选题型可取消。</div>';
-  h += '<div class="bold" style="font-size:13px;color:var(--wood);margin-bottom:6px">题目来源</div><div class="chip-line">';
-  ['全部', '未做', '错题', '收藏'].forEach((src, si) => { const sel = S.examSource === src; h += '<span class="chip' + (sel ? ' on' : '') + '" onclick="setExamSource(' + si + ')">' + src + '</span>'; });
-  h += '</div><div class="small" style="color:var(--sub);margin:6px 0 10px">来源与章节、题型同时满足。</div>';
+  h += '<span class="chip' + (S.examPick < 0 ? ' on' : '') + '" onclick="examPickPaperAction(-1)">随机一套</span>';
+  EXAM_PAPERS.forEach((p, idx) => { const sel = S.examPick === idx; h += '<span class="chip' + (sel ? ' on' : '') + '" onclick="examPickPaperAction(' + idx + ')">' + (sel ? '✓ ' : '') + esc(p.title) + '</span>'; });
+  h += '</div><div class="small" style="color:var(--sub);margin:6px 0 12px">选「随机一套」时每次开始随机抽取一套；' + EXAM_PAPERS.length + ' 套整卷全部内置，离线可用。</div>';
+  h += '<div style="padding:12px;border-radius:12px;background:var(--card);margin-bottom:12px"><div class="bold" style="font-size:13px;color:var(--wood);margin-bottom:6px">试卷结构</div><div class="small" style="line-height:1.7">判断题 15 · Ａ型题 40 · Ｂ型题 20（10 组）· Ｄ型题 15 · Ｘ型题 10</div><div class="small" style="line-height:1.7;color:var(--sub)">按原卷题序作答；交卷后可看得分和各题型正确率，答错且能对应到章节练习的题会记入错题本。</div></div>';
   if (S.examSetupTip) h += '<div class="bold" style="font-size:13px;color:' + (dark() ? C.accentLight : C.wrongText) + ';margin-bottom:10px">' + esc(S.examSetupTip) + '</div>';
-  h += '<div style="display:flex;gap:10px;margin-bottom:12px"><div class="grow"><div class="small bold" style="color:var(--wood);margin-bottom:4px">题目数</div><input class="inp" id="in-examCount" data-input="examCount" inputmode="numeric" value="' + esc(S.examCount) + '" placeholder="30" oninput="inputField(\'examCount\', this.value)"></div><div class="grow"><div class="small bold" style="color:var(--wood);margin-bottom:4px">限时（分钟）</div><input class="inp" id="in-examTimeMin" data-input="examTimeMin" inputmode="numeric" value="' + esc(S.examTimeMin) + '" placeholder="30" oninput="inputField(\'examTimeMin\', this.value)"></div></div>';
   h += '<button class="btn btn-green btn-block" style="height:48px;margin-bottom:10px;font-size:15px" onclick="startExamAction()">开始考试</button>';
   h += '<button class="btn btn-card btn-block" style="height:42px" onclick="examBackToPractice()">返回练习</button>';
   h += '</div>';
@@ -424,8 +415,9 @@ function examRunView() {
   const q = examCurQ();
   const left = Math.max(S.examLeft, 0); const mm = Math.floor(left / 60), ss = left % 60;
   const dangerText = dark() ? '#F3F5F4' : '#D40000';
+  const total = S.examQuestions.length;
   let h = '<div style="padding:8px 0 10px">';
-  h += '<div style="display:flex;justify-content:space-between;align-items:center;padding:0 18px;margin-bottom:12px"><span class="pill" style="background:' + C.danger + '">模拟考试 ' + (S.examPos + 1) + ' / ' + S.examChL.length + '</span><span class="bold" style="font-size:14px;color:' + dangerText + '">剩余 <span id="exam-timer">' + pad2(mm) + ':' + pad2(ss) + '</span></span></div>';
+  h += '<div style="display:flex;justify-content:space-between;align-items:center;padding:0 18px;margin-bottom:12px"><span class="pill" style="background:' + C.danger + '">模拟考试 ' + (S.examPos + 1) + ' / ' + total + '</span><span class="bold" style="font-size:14px;color:' + dangerText + '">剩余 <span id="exam-timer">' + pad2(mm) + ':' + pad2(ss) + '</span></span></div>';
   h += '<div style="padding:0 18px">';
   if (q) {
     const multi = examIsMulti();
@@ -447,14 +439,14 @@ function examRunView() {
 }
 function examResultView() {
   const sc = examScore();
+  const total = S.examQuestions.length;
   let h = '<div style="padding:8px 18px 16px">';
   h += '<div class="bold" style="font-size:18px;margin-bottom:12px">考试结果</div>';
+  if (S.examTitle) h += '<div class="bold" style="font-size:14px;color:var(--wood);margin-bottom:8px">' + esc(S.examTitle) + '</div>';
   h += '<div class="bold" style="font-size:16px;color:' + C.accent + ';margin-bottom:12px">得分 ' + sc.right + ' / ' + sc.total + '（' + sc.pct + '%）</div>';
-  h += '<div style="font-size:13px;line-height:1.6;margin-bottom:10px">各章节：' + esc(examChapterStats()) + '</div>';
   h += '<div style="font-size:13px;line-height:1.6;margin-bottom:10px">各题型：' + esc(examTypeStats()) + '</div>';
-  h += '<div style="font-size:13px;line-height:1.6;margin-bottom:10px">已答 ' + examAnsweredCount() + ' 题 · 未答 ' + (S.examChL.length - examAnsweredCount()) + ' 题</div>';
-  h += '<div class="small" style="color:var(--sub);margin-bottom:12px">错题已自动进入错题本，相关中药卡已标记重点。</div>';
-  h += '<button class="btn btn-block" style="height:44px;background:' + C.danger + ';color:#fff;border-radius:10px;margin-bottom:10px" onclick="examRetryWrong()">只练本次错题</button>';
+  h += '<div style="font-size:13px;line-height:1.6;margin-bottom:10px">已答 ' + examAnsweredCount() + ' 题 · 未答 ' + (total - examAnsweredCount()) + ' 题</div>';
+  h += '<div class="small" style="color:var(--sub);margin-bottom:12px">答错且能对应到章节练习的题已记入错题本；未作答或原题库无对应的题不计入。</div>';
   h += '<button class="btn btn-card btn-block" style="height:44px" onclick="examBackFromResult()">返回练习</button>';
   h += '</div>';
   return h;
@@ -463,10 +455,10 @@ function examCardOverlayHtml() {
   if (!S.showExamCard) return '';
   const ans = examAnsweredCount();
   let h = '<div class="scrim"><div class="modal" style="max-width:430px;height:72vh;display:flex;flex-direction:column">';
-  h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div><div class="bold" style="font-size:18px">考试答题卡</div><div class="small" style="color:var(--sub)">共 ' + S.examChL.length + ' 题 · 已答 ' + ans + ' · 未答 ' + (S.examChL.length - ans) + '</div></div><button class="btn btn-dark btn-sm" onclick="examCloseCard()">关闭</button></div>';
+  h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div><div class="bold" style="font-size:18px">考试答题卡</div><div class="small" style="color:var(--sub)">共 ' + S.examQuestions.length + ' 题 · 已答 ' + ans + ' · 未答 ' + (S.examQuestions.length - ans) + '</div></div><button class="btn btn-dark btn-sm" onclick="examCloseCard()">关闭</button></div>';
   h += '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:11px;color:var(--sub)"><span style="display:flex;gap:4px;align-items:center"><i class="speak-dot" style="background:' + C.card + ';border:1px solid var(--wood-light)"></i>未答</span><span style="display:flex;gap:4px;align-items:center"><i class="speak-dot" style="background:' + C.green + '"></i>已答</span><span style="display:flex;gap:4px;align-items:center"><i class="speak-dot" style="background:' + C.darkGreen + '"></i>当前题</span><span style="display:flex;gap:4px;align-items:center"><i class="speak-dot" style="background:' + C.danger + '"></i>★标记</span></div>';
   h += '<div style="flex:1;overflow-y:auto"><div class="jump-grid">';
-  S.examChL.forEach((c, pos) => {
+  S.examQuestions.forEach((q, pos) => {
     const cur = pos === S.examPos, marked = S.examMarked.includes(pos), answered = examAnswered(pos);
     const bg = cur ? C.darkGreen : (marked ? C.danger : (answered ? C.green : C.card));
     const fg = (cur || answered) ? '#fff' : C.text;
@@ -479,7 +471,7 @@ function examConfirmOverlayHtml() {
   if (!S.showExamConfirm) return '';
   let h = '<div class="scrim"><div class="modal" style="max-width:360px;padding:20px">';
   h += '<div class="bold" style="font-size:18px;margin-bottom:12px">交卷提醒</div>';
-  h += '<div class="bold" style="font-size:15px;color:' + (dark() ? C.accentLight : C.wrongText) + ';margin-bottom:16px">还有 ' + (S.examChL.length - examAnsweredCount()) + ' 题未答，确认交卷？</div>';
+  h += '<div class="bold" style="font-size:15px;color:' + (dark() ? C.accentLight : C.wrongText) + ';margin-bottom:16px">还有 ' + (S.examQuestions.length - examAnsweredCount()) + ' 题未答，确认交卷？</div>';
   h += '<div style="display:flex;gap:12px"><button class="btn btn-card grow" style="height:44px" onclick="examConfirmCancel()">继续答题</button><button class="btn grow" style="height:44px;background:' + C.danger + ';color:#fff;border-radius:10px" onclick="examConfirmOk()">确认交卷</button></div>';
   h += '</div></div>';
   return h;

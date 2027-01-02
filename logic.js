@@ -511,57 +511,51 @@ function quickLinkedTips(q) {
 }
 
 // ================= 模拟考试 =================
-function examPool() {
-  const out = []; const scope = S.examScopeIdxs.filter(x => x >= 0 && x < CHAPTERS.length);
-  const chs = scope.length ? scope : CHAPTERS.map((c, i) => i);
-  for (const c of chs) {
-    CHAPTERS[c].questions.forEach((q, i) => {
-      if (S.examTypes.length && !S.examTypes.includes(quizTypeKeyOf(q))) return;
-      const key = c + '|' + i; const st = S.wrongObj[key];
-      if (S.examSource === '收藏') { if (!S.quizFavorites.includes(key)) return; }
-      else if (S.examSource === '未做') { if (st && st.attempts > 0) return; }
-      else if (S.examSource === '错题') { if (!(st && st.wrong > 0 && st.rightStreak < 2)) return; }
-      out.push([c, i]);
-    });
-  }
-  return out;
-}
-function examScopeSummary() { const valid = S.examScopeIdxs.filter(x => x >= 0 && x < CHAPTERS.length).length; const n = examPool().length; return valid === 0 ? ('全卷 · ' + n + ' 题') : ('已选 ' + valid + ' 章 · ' + n + ' 题'); }
+// 试卷来自原网站「模拟考试」整卷：6 套 × 100 题、每套 90 分钟，内置离线可用（data/exam.json）。
+function examPickPaper(idx) { S.examPick = idx; S.examSetupTip = ''; }
+function examPaperPickLabel() { return (S.examPick >= 0 && S.examPick < EXAM_PAPERS.length) ? EXAM_PAPERS[S.examPick].title : '随机一套'; }
 function examSaveCurrent() { S.examAnswers[S.examPos] = S.examPicked.slice().sort(); }
 function examAnswered(p) { return p === S.examPos ? S.examPicked.length > 0 : ((S.examAnswers[p] || []).length > 0); }
-function examAnsweredCount() { let n = 0; S.examChL.forEach((c, p) => { if (examAnswered(p)) n++; }); return n; }
+function examAnsweredCount() { let n = 0; S.examQuestions.forEach((q, p) => { if (examAnswered(p)) n++; }); return n; }
 function examLoadPos(pos) { S.examPicked = (S.examAnswers[pos] || []).slice(); }
-function examCurQ() { const c = S.examChL[S.examPos], i = S.examQiL[S.examPos]; if (c == null || i == null || !CHAPTERS[c]) return null; return CHAPTERS[c].questions[i] || null; }
+function examCurQ() { return S.examQuestions[S.examPos] || null; }
 function examIsMulti() { const q = examCurQ(); return q ? isMultiQuiz(q) : false; }
 function examIsCorrectAt(p) {
-  const c = S.examChL[p], i = S.examQiL[p]; if (c == null || i == null || !CHAPTERS[c]) return false;
-  const q = CHAPTERS[c].questions[i]; if (!q) return false;
+  const q = S.examQuestions[p]; if (!q) return false;
   const pk = p === S.examPos ? S.examPicked : (S.examAnswers[p] || []);
   return isOk(q, pk);
 }
-function examScore() { let right = 0; const total = S.examChL.length; for (let p = 0; p < total; p++) if (examIsCorrectAt(p)) right++; return { right, total, pct: total > 0 ? Math.round(right * 100 / total) : 0 }; }
-function examChapterStats() { const seen = {}; const order = []; const total = S.examChL.length; for (let p = 0; p < total; p++) { const c = S.examChL[p]; if (!seen[c]) { seen[c] = [0, 0]; order.push(c); } seen[c][1]++; if (examIsCorrectAt(p)) seen[c][0]++; } return order.map(c => ((CHAPTERS[c] && CHAPTERS[c].title) || '') + '：' + seen[c][0] + '/' + seen[c][1]).join('；'); }
+function examScore() { let right = 0; const total = S.examQuestions.length; for (let p = 0; p < total; p++) if (examIsCorrectAt(p)) right++; return { right, total, pct: total > 0 ? Math.round(right * 100 / total) : 0 }; }
 function examTypeStats() {
-  const order = ['A', 'B', 'D', 'X', '判断', '其他']; const seen = {}; const total = S.examChL.length;
-  for (let p = 0; p < total; p++) { const c = S.examChL[p], i = S.examQiL[p]; if (!CHAPTERS[c] || !CHAPTERS[c].questions[i]) continue; const k = quizTypeKeyOf(CHAPTERS[c].questions[i]) || '其他'; if (!seen[k]) seen[k] = [0, 0]; seen[k][1]++; if (examIsCorrectAt(p)) seen[k][0]++; }
+  const order = ['判断', 'A', 'B', 'D', 'X', '其他']; const seen = {};
+  const total = S.examQuestions.length;
+  for (let p = 0; p < total; p++) { const k = quizTypeKeyOf(S.examQuestions[p]) || '其他'; if (!seen[k]) seen[k] = [0, 0]; seen[k][1]++; if (examIsCorrectAt(p)) seen[k][0]++; }
   const parts = []; order.forEach(k => { if (!seen[k]) return; const label = k === '其他' ? '其他题型' : quizTypeTextOf(k); parts.push(label + ' ' + seen[k][0] + '/' + seen[k][1]); });
   return parts.length ? parts.join('｜') : '暂无';
 }
 function startExam() {
-  const pool = examPool();
-  if (!pool.length) { S.examSetupTip = '当前范围/题型/来源没有可用题目，请调整筛选'; return; }
-  S.examSetupTip = '';
-  const order = shuffle(pool.map((p, i) => i));
-  let want = parseInt(String(S.examCount).trim(), 10); if (isNaN(want) || want <= 0) want = 30; want = Math.min(want, pool.length);
-  S.examChL = []; S.examQiL = [];
-  for (let i = 0; i < want; i++) { S.examChL.push(pool[order[i]][0]); S.examQiL.push(pool[order[i]][1]); }
-  S.examAnswers = {}; S.examPos = 0; S.examPicked = []; S.examMarked = []; S.showExamCard = false; S.showExamConfirm = false;
-  let mins = parseInt(String(S.examTimeMin).trim(), 10); if (isNaN(mins) || mins <= 0) mins = 30;
-  S.examLeft = mins * 60; S.examGraded = false; S.examMode = 2;
+  if (!EXAM_PAPERS.length) { S.examSetupTip = '模拟试卷未加载，请检查网络后重试'; return; }
+  let pick = S.examPick; if (!(pick >= 0 && pick < EXAM_PAPERS.length)) pick = Math.floor(Math.random() * EXAM_PAPERS.length);
+  const paper = EXAM_PAPERS[pick];
+  S.examPaperIdx = pick; S.examTitle = paper.title;
+  S.examQuestions = paper.questions.slice();
+  S.examAnswers = {}; S.examPos = 0; S.examPicked = []; S.examMarked = []; S.showExamCard = false; S.showExamConfirm = false; S.examSetupTip = '';
+  S.examLeft = (paper.minutes > 0 ? paper.minutes : 90) * 60; S.examGraded = false; S.examMode = 2;
 }
-function finishExam() { if (S.examGraded) return; S.examChL.forEach((cc, pi) => { const qq = CHAPTERS[cc].questions[S.examQiL[pi]]; const pk = S.examAnswers[pi] || []; record(cc, S.examQiL[pi], isOk(qq, pk)); }); S.examGraded = true; }
+function finishExam() {
+  if (S.examGraded) return;
+  S.examQuestions.forEach((q, pi) => {
+    const pk = S.examAnswers[pi] || [];
+    if (!pk.length) return; if (!q.ref) return;
+    const parts = String(q.ref).split('|'); if (parts.length !== 2) return;
+    const c = parseInt(parts[0], 10), i = parseInt(parts[1], 10);
+    if (!(c >= 0 && c < CHAPTERS.length) || !CHAPTERS[c] || !CHAPTERS[c].questions[i]) return;
+    record(c, i, isOk(q, pk));
+  });
+  S.examGraded = true;
+}
 function finishExamUi() { if (S.examMode !== 2) return; examSaveCurrent(); finishExam(); S.examMode = 3; }
-function requestExamFinish() { examSaveCurrent(); if (S.examChL.length - examAnsweredCount() > 0) S.showExamConfirm = true; else finishExamUi(); }
+function requestExamFinish() { examSaveCurrent(); if (S.examQuestions.length - examAnsweredCount() > 0) S.showExamConfirm = true; else finishExamUi(); }
 
 // ================= 复习 =================
 function dueCardsFor() {

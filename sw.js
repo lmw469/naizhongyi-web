@@ -1,11 +1,11 @@
 /* 奶中医 Web/PWA — Service Worker（离线缓存 + 新版本检测）
  * 每次发版请把 CACHE 版本号 +1。 */
-const CACHE = 'nzy-web-2.2.0';
+const CACHE = 'nzy-web-2.3.0';
 // 预缓存首屏必需资源（约 0.5MB）；中药习题题库 data/quiz.json（约 1MB）不预缓存，由 App 后台按需加载并经运行时缓存，避免拖慢首次打开
 const ASSETS = [
   './', './index.html', './style.css', './core.js', './logic.js', './ui.js', './ui-more.js', './main.js',
   './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',
-  './data/cards.json', './data/cloze.json', './data/compare.json', './data/quick.json'
+  './data/cards.json', './data/cloze.json', './data/compare.json', './data/quick.json', './data/exam.json'
 ];
 
 self.addEventListener('install', event => {

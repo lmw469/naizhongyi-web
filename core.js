@@ -2,8 +2,8 @@
 'use strict';
 
 // ---------- 版本 / 常量 ----------
-const APP_VERSION = '2.2';
-const APP_BUILD = 13;
+const APP_VERSION = '2.3';
+const APP_BUILD = 14;
 const UPDATE_MANIFEST_URL = 'https://gitee.com/limengweidawang/naizhongyi/raw/master/update.json';
 const CLOUD_REGISTRY_URL = 'https://api.jsonstorage.net/v1/json/c5ccf1df-20c4-452a-b3f9-fcd329b783d4/ee2ae994-18c5-486b-b836-b86dcf8f78ce';
 const CLOUD_KEY_BUILTIN = '61f20a41-e0b5-4f1a-8eaf-0c0be6263981';
@@ -18,6 +18,8 @@ const SV = {
 
 // ---------- 数据资产 ----------
 let CARDS = [], CLOZE = [], COMPARE = [], CHAPTERS = [], QUICK = [];
+// 模拟考试：原网站 6 套整卷（data/exam.json）
+let EXAM_PAPERS = [];
 let APP_READY = false;
 // 中药习题题库（约 1MB）不阻塞首屏：先加载必需数据，题库随后台加载
 let QUIZ_READY = false;
@@ -40,8 +42,8 @@ function defaultState() {
     quizExplain: '', quizHoldPool: [], quizHoldChapter: -1, quizHoldType: '',
     showQuizJump: false, quizNotes: {}, quizCorrections: {},
     showQuizNoteEditor: false, showQuizCorrectionEditor: false, quizNoteDraft: '', quizCorrectionCategory: '题干有误', quizCorrectionNote: '', quizCorrectionTip: '',
-    examMode: 0, examCount: '30', examTimeMin: '30', examLeft: 0, examChL: [], examQiL: [], examPos: 0, examPicked: [], examAnswers: {}, examGraded: false,
-    examScopeIdxs: [], examTypes: [], examSource: '全部', examSetupTip: '', showExamCard: false, examMarked: [], showExamConfirm: false,
+    examMode: 0, examPick: -1, examPaperIdx: 0, examTitle: '', examQuestions: [], examLeft: 0, examPos: 0, examPicked: [], examAnswers: {}, examGraded: false,
+    examSetupTip: '', showExamCard: false, examMarked: [], showExamConfirm: false,
     reviewMode: 0, dueDeck: '全部', flipped: false, reviewOnlyKey: false, duePos: 0,
     selDecks: ['手太阴肺经', '足阳明胃经', '足太阳膀胱经'], quizOnlyKey: false, quizCountN: '10',
     quizCards: [], quizRunning: false, quizPos: 0, quizFlip: false, quizTip: '',
@@ -255,12 +257,13 @@ function restoreQuizProgress() {
 }
 
 async function loadAll() {
-  // 首屏只等必需数据（卡片/挖空/对比/快快记，约 0.5MB）；中药习题题库（约 1MB）不阻塞首屏
-  const [cards, cloze, compare, quick] = await Promise.all([
+  // 首屏只等必需数据（卡片/挖空/对比/快快记/模拟卷，约 0.57MB）；中药习题题库（约 1MB）不阻塞首屏
+  const [cards, cloze, compare, quick, exam] = await Promise.all([
     fetchJSONWithFallback('data/cards.json', 12000), fetchJSONWithFallback('data/cloze.json', 12000),
-    fetchJSONWithFallback('data/compare.json', 12000), fetchJSONWithFallback('data/quick.json', 12000)
+    fetchJSONWithFallback('data/compare.json', 12000), fetchJSONWithFallback('data/quick.json', 12000),
+    fetchJSONWithFallback('data/exam.json', 12000)
   ]);
-  CLOZE = cloze; COMPARE = compare; QUICK = quick;
+  CLOZE = cloze; COMPARE = compare; QUICK = quick; EXAM_PAPERS = Array.isArray(exam) ? exam : [];
 
   // 合并卡片（同原生：内容+进度，自定义追加，删除的种子不恢复）
   const delList = (LS.get('deletedids', '') || '').split(',').filter(Boolean);

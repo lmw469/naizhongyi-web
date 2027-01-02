@@ -1,4 +1,4 @@
-/* 奶中医 Web/PWA — main.js：交互动作、TTS、文件处理、Service Worker、初始化 */
+﻿/* 奶中医 Web/PWA — main.js：交互动作、TTS、文件处理、Service Worker、初始化 */
 'use strict';
 
 const HU = {
@@ -74,7 +74,7 @@ function setSourceAction(ki) { const kinds = ['全部', '未做', '错题', '收
 function toggleAutoRemoveAction() { toggleQuizAutoRemoveDone(); render(); }
 function moreSummary() { S.showSummary = !S.showSummary; S.showQuizSettings = false; render(); }
 function moreStats() { S.showStats = !S.showStats; S.showQuizSettings = false; render(); }
-function moreExam() { S.showQuizSettings = false; S.examSetupTip = ''; S.examMode = 1; render(); }
+function moreExam() { S.showQuizSettings = false; S.examSetupTip = ''; S.examPick = -1; S.examMode = 1; render(); }
 function resetQuizFiltersAction() { resetQuizFilters(); render(); }
 function toggleFavAction() { toggleFavoriteCurrent(); render(); }
 function closeSummary() { S.showSummary = false; render(); }
@@ -101,12 +101,9 @@ function openWrongCompareQuiz() { openCompareQuizGlobal(currentWrongCompareIndex
 function speakExplain() { speakText(S.quizExplain || quizAnswerText()); }
 
 // ---- 考试 ----
-function setExamScopeAll() { S.examScopeIdxs = []; S.examSetupTip = ''; render(); }
-function toggleExamScope(idx) { S.examSetupTip = ''; const i = S.examScopeIdxs.indexOf(idx); if (i >= 0) S.examScopeIdxs = S.examScopeIdxs.filter(x => x !== idx); else S.examScopeIdxs = S.examScopeIdxs.concat([idx]).sort((a, b) => a - b); render(); }
-function toggleExamType(ki) { const kinds = ['A', 'B', 'D', 'X', '判断']; S.examSetupTip = ''; const kind = kinds[ki]; if (!kind) return; if (S.examTypes.includes(kind)) S.examTypes = S.examTypes.filter(x => x !== kind); else S.examTypes = S.examTypes.concat([kind]); render(); }
-function setExamSource(si) { const srcs = ['全部', '未做', '错题', '收藏']; S.examSource = srcs[si] || '全部'; S.examSetupTip = ''; render(); }
+function examPickPaperAction(idx) { examPickPaper(idx); render(); }
 function startExamAction() { startExam(); render(); }
-function examBackToPractice() { S.examMode = 0; render(); }
+function examBackToPractice() { S.examMode = 0; S.examPick = -1; render(); }
 function examPick(oi) {
   const q = examCurQ(); if (!q) return;
   const letter = quizOptionLetter(q, oi, q.options[oi]);
@@ -115,16 +112,15 @@ function examPick(oi) {
   render();
 }
 function examPrev() { examSaveCurrent(); if (S.examPos > 0) S.examPos--; examLoadPos(S.examPos); render(); }
-function examNext() { examSaveCurrent(); if (S.examPos + 1 < S.examChL.length) S.examPos++; examLoadPos(S.examPos); render(); }
+function examNext() { examSaveCurrent(); if (S.examPos + 1 < S.examQuestions.length) S.examPos++; examLoadPos(S.examPos); render(); }
 function examToggleMark() { if (S.examMarked.includes(S.examPos)) S.examMarked = S.examMarked.filter(x => x !== S.examPos); else S.examMarked = S.examMarked.concat([S.examPos]); render(); }
 function examOpenCard() { examSaveCurrent(); S.showExamCard = true; render(); }
 function examCloseCard() { S.showExamCard = false; render(); }
-function examJump(pos) { examSaveCurrent(); if (pos >= 0 && pos < S.examChL.length) { S.examPos = pos; examLoadPos(pos); } S.showExamCard = false; render(); }
+function examJump(pos) { examSaveCurrent(); if (pos >= 0 && pos < S.examQuestions.length) { S.examPos = pos; examLoadPos(pos); } S.showExamCard = false; render(); }
 function examRequestFinish() { requestExamFinish(); render(); }
 function examConfirmCancel() { S.showExamConfirm = false; render(); }
 function examConfirmOk() { S.showExamConfirm = false; finishExamUi(); render(); }
-function examRetryWrong() { S.examMode = 0; S.wrongOnly = true; S.wrongAll = false; S.favOnly = false; S.quizHideDone = false; S.qIdx = 0; clearHold(); clearQuizAnswerState(); render(); }
-function examBackFromResult() { S.examMode = 0; render(); }
+function examBackFromResult() { S.examMode = 0; S.examPick = -1; render(); }
 
 // ================= 复习 =================
 function setReviewMode(i) { S.reviewMode = i; if (i === 0) { S.duePos = 0; S.flipped = false; } render(); }
